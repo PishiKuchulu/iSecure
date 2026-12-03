@@ -27,6 +27,7 @@ import {
 } from '../utils';
 import { localesMap } from '../locales';
 import { VaultEntry } from '../types';
+import { copyTextWithAutoClear } from '../services/clipboard';
 
 function makeEntry(overrides: Partial<VaultEntry> = {}): VaultEntry {
   const now = new Date().toISOString();
@@ -212,6 +213,34 @@ import {
   compareVersions,
   parseUpdateFeed,
 } from '../services/updateLogic';
+
+test('clipboard: copy succeeds through the Web Clipboard API when present', async () => {
+  const prev = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  Object.defineProperty(globalThis, 'navigator', {
+    value: { clipboard: { writeText: async () => undefined } },
+    configurable: true,
+  });
+  try {
+    assert.equal(await copyTextWithAutoClear('secret-value', 0), true);
+  } finally {
+    if (prev) Object.defineProperty(globalThis, 'navigator', prev);
+    else delete (globalThis as Record<string, unknown>).navigator;
+  }
+});
+
+test('clipboard: copy fails cleanly (false, no throw) when no channel works', async () => {
+  // Node has no usable clipboard channel: the Web API is absent, the
+  // native plugin has no bridge, and there is no document for the
+  // execCommand fallback. The call must still resolve false, never throw.
+  const prev = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  Object.defineProperty(globalThis, 'navigator', { value: {}, configurable: true });
+  try {
+    assert.equal(await copyTextWithAutoClear('secret-value', 0), false);
+  } finally {
+    if (prev) Object.defineProperty(globalThis, 'navigator', prev);
+    else delete (globalThis as Record<string, unknown>).navigator;
+  }
+});
 
 test('updater: compareVersions orders dotted versions numerically', () => {
   assert.equal(compareVersions('1.0.0', '1.0.0'), 0);

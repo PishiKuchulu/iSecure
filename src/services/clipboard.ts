@@ -9,7 +9,19 @@
  * clobbered. Copy failures are reported to the caller (the returned
  * promise resolves false) instead of being silently swallowed while
  * the UI claims success.
+ *
+ * Writes go through a fallback chain. The Web Clipboard API is the
+ * first try, but it is absent or rejects in some Android WebViews
+ * (notably when the page is not treated as a secure context) — that
+ * is exactly the "copy button does nothing" failure reported on
+ * device in 2.0.7. Fallbacks, in order: the native Capacitor
+ * Clipboard plugin (works through the native bridge, independent of
+ * the WebView's clipboard API), then the legacy execCommand('copy')
+ * textarea trick (still functional in WebView when called from a
+ * user gesture).
  */
+
+import { Clipboard } from '@capacitor/clipboard';
 
 let clearTimer: ReturnType<typeof setTimeout> | null = null;
 let lastCopiedValue: string | null = null;
@@ -18,6 +30,44 @@ function cancelPendingClear(): void {
   if (clearTimer) {
     clearTimeout(clearTimer);
     clearTimer = null;
+  }
+}
+
+async function writeClipboard(text: string): Promise<boolean> {
+  // 1. Web Clipboard API.
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    // Fall through to the native plugin.
+  }
+
+  // 2. Native Capacitor Clipboard plugin.
+  try {
+    await Clipboard.write({ string: text });
+    return true;
+  } catch {
+    // Fall through to the legacy fallback.
+  }
+
+  // 3. Legacy execCommand fallback (must run inside the tap gesture).
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.top = '0';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    ta.setSelectionRange(0, text.length);
+    const ok = document.execCommand('copy');
+    document.body.removeChild(ta);
+    return ok;
+  } catch {
+    return false;
   }
 }
 
@@ -43,7 +93,7 @@ export async function clearClipboardIfOurs(): Promise<void> {
         // Unreadable clipboard: fall through and clear anyway.
       }
     }
-    await navigator.clipboard?.writeText('');
+    await writeClipboard('');
   } catch {
     // Clipboard unavailable; nothing more can be done.
   }
@@ -55,12 +105,8 @@ export async function clearClipboardIfOurs(): Promise<void> {
  * succeeded, so callers can show an honest copied/failed state.
  */
 export async function copyTextWithAutoClear(text: string, clearAfterSeconds: number): Promise<boolean> {
-  if (!navigator.clipboard?.writeText) return false;
-  try {
-    await navigator.clipboard.writeText(text);
-  } catch {
-    return false;
-  }
+  const ok = await writeClipboard(text);
+  if (!ok) return false;
   lastCopiedValue = text;
   cancelPendingClear();
   if (clearAfterSeconds > 0) {
