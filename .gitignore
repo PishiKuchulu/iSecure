@@ -1,13 +1,16 @@
-node_modules/
-build/
-dist/
-coverage/
+*.iml
+.gradle/
+/local.properties
+/.idea/
 .DS_Store
+/build/
+/app/build/
+/captures/
+.externalNativeBuild/
+.cxx/
 *.log
-.env*
-!.env.example
 
-# Signing keystores must never be committed
+# Signing keystores must never be committed in plaintext
 *.p12
 *.jks
 *.keystore

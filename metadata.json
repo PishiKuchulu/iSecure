@@ -1,1 +1,0 @@
-{"description":"Zero-knowledge password manager. All vault data is encrypted on-device with a key derived from the master password (PBKDF2-HMAC-SHA256 + AES-256-GCM); no server ever sees plaintext.","majorCapabilities":[],"name":"iSecure","requestFramePermissions":[]}
