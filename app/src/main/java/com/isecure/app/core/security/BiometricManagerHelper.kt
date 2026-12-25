@@ -128,7 +128,7 @@ class AndroidBiometricService(private val activity: FragmentActivity) : Biometri
             return@withContext PromptOutcome.Error("Biometric prompt is already active.")
         }
         try {
-            suspendCancellableCoroutine { cont ->
+            suspendCancellableCoroutine<PromptOutcome> { cont ->
                 val executor = ContextCompat.getMainExecutor(activity)
                 val prompt = BiometricPrompt(
                     activity,

@@ -31,12 +31,14 @@ class AndroidClipboardService(context: Context) : ClipboardService {
         false
     }
 
-    override fun currentText(): String? = try {
-        val clip = manager.primaryClip ?: return null
-        if (clip.itemCount == 0) return null
-        clip.getItemAt(0).coerceToText(appContext)?.toString()
-    } catch (_: Exception) {
-        null
+    override fun currentText(): String? {
+        return try {
+            val clip = manager.primaryClip ?: return null
+            if (clip.itemCount == 0) return null
+            clip.getItemAt(0).coerceToText(appContext)?.toString()
+        } catch (_: Exception) {
+            null
+        }
     }
 
     override fun clear() {
